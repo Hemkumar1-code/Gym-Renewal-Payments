@@ -10,12 +10,15 @@
 venv/
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
 
 # Node
 node_modules/
 .next/
 out/
 dist/
+build/
 
 # Generated files
 *.log
@@ -26,3 +29,7 @@ coverage/
 # IDE
 .vscode/
 .idea/
+
+# OS
+.DS_Store
+Thumbs.db

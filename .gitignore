@@ -1,0 +1,28 @@
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+.venv/
+.venv312/
+venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+
+# Generated files
+*.log
+*.sqlite
+*.db
+coverage/
+
+# IDE
+.vscode/
+.idea/

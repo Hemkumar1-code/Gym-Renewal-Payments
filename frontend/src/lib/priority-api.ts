@@ -1,4 +1,3 @@
-
 export interface PriorityRequest {
   member_ref: string;
   membership_ref: string;
@@ -20,6 +19,10 @@ export interface PriorityResponse {
   status: "READY_FOR_REVIEW" | "REVIEW_DATA" | string;
   reasons: string | string[];
   recommended_action: string;
+
+  // New AI explanation fields
+  score_breakdown?: unknown;
+  priority_explanation?: unknown;
 }
 
 export async function getPriority(

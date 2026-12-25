@@ -98,14 +98,21 @@ export default function MembersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const [form, setForm] = useState({
+    const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
     plan: "Monthly",
     fee: "",
-    startDate: getTodayLocalDate(),
+    startDate: "",
   });
+
+  useEffect(() => {
+    setForm((previous) => ({
+      ...previous,
+      startDate: getTodayLocalDate(),
+    }));
+  }, []);
 
   useEffect(() => {
     async function loadMembers() {
@@ -155,7 +162,7 @@ export default function MembersPage() {
         mapMember(savedMember),
       ]);
 
-      setForm({
+            setForm({
         name: "",
         email: "",
         phone: "",

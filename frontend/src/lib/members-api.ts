@@ -1,5 +1,6 @@
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL =
+  process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
 
 export interface MemberData {
   id: number;
@@ -26,7 +27,7 @@ export async function getMembers(): Promise<MemberData[]> {
   const response = await fetch(`${API_URL}/members/`);
 
   if (!response.ok) {
-    throw new Error("Failed to load members");
+    throw new Error(`Failed to load members: ${response.status}`);
   }
 
   return response.json();
@@ -45,7 +46,7 @@ export async function createMember(
 
   if (!response.ok) {
     const error = await response.text();
-    throw new Error(error || "Failed to create member");
+    throw new Error(error || `Failed to create member: ${response.status}`);
   }
 
   return response.json();

@@ -51,6 +51,7 @@ def home():
 
 @app.post("/api/priority")
 def get_priority(data: MembershipInput):
+
     try:
         row = pd.Series({
             "outstanding_paise": data.outstanding_paise,
@@ -63,6 +64,7 @@ def get_priority(data: MembershipInput):
             "sms_opt_out": data.sms_opt_out
         })
 
+        # Calculate priority using AI priority engine
         result = calculate_priority(row)
 
         # Handle Pandas NaN safely
@@ -73,13 +75,21 @@ def get_priority(data: MembershipInput):
         else:
             priority_score = int(priority_score)
 
+        # API Response
         return {
             "member_ref": data.member_ref,
             "membership_ref": data.membership_ref,
+
             "priority_score": priority_score,
             "priority_level": result["priority_level"],
             "status": result["status"],
+
             "reasons": result["reasons"],
+
+            # Newly added explanation fields
+            "score_breakdown": result["score_breakdown"],
+            "priority_explanation": result["priority_explanation"],
+
             "recommended_action": result["recommended_action"]
         }
 

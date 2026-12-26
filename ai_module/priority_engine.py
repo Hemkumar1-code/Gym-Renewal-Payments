@@ -11,6 +11,7 @@ OUTPUT_FILE = PROJECT_DIR / "data" / "priority_results.csv"
 def calculate_priority(row):
     score = 0
     reasons = []
+    breakdown = []
 
     outstanding = row["outstanding_paise"]
     overdue_days = row["overdue_days"]
@@ -21,38 +22,65 @@ def calculate_priority(row):
     if outstanding > 0:
         score += 20
         reasons.append("Outstanding payment exists")
+        breakdown.append("Outstanding balance: +20")
 
     # 2. Overdue payment
     if pd.notna(overdue_days) and overdue_days > 0:
         if overdue_days <= 7:
             score += 10
             reasons.append("Payment overdue by 1-7 days")
+            breakdown.append("Overdue payment (1-7 days): +10")
+
         elif overdue_days <= 30:
             score += 20
             reasons.append("Payment overdue by 8-30 days")
+            breakdown.append("Overdue payment (8-30 days): +20")
+
         else:
             score += 30
             reasons.append("Payment overdue by more than 30 days")
+            breakdown.append("Overdue payment (more than 30 days): +30")
 
     # 3. Outstanding percentage
     if pd.notna(outstanding_percentage):
         if outstanding_percentage >= 50:
             score += 15
-            reasons.append("At least 50% of membership fee is outstanding")
+            reasons.append(
+                "At least 50% of membership fee is outstanding"
+            )
+            breakdown.append("Outstanding percentage (50% or more): +15")
+
         elif outstanding_percentage >= 20:
             score += 10
-            reasons.append("At least 20% of membership fee is outstanding")
+            reasons.append(
+                "At least 20% of membership fee is outstanding"
+            )
+            breakdown.append("Outstanding percentage (20%-49.99%): +10")
 
     # 4. Membership expiry
     if pd.notna(expiry_days):
         if expiry_days <= 7:
             score += 25
-            reasons.append("Membership expires within 7 days or has expired")
+            reasons.append(
+                "Membership expires within 7 days or has expired"
+            )
+            breakdown.append("Expiry within 7 days or expired: +25")
+
         elif expiry_days <= 30:
             score += 15
-            reasons.append("Membership expires within 8-30 days")
+            reasons.append(
+                "Membership expires within 8-30 days"
+            )
+            breakdown.append("Expiry within 8-30 days: +15")
 
     score = min(score, 100)
+
+    # Prepare explanation of the scoring calculation
+    score_breakdown = (
+        "; ".join(breakdown)
+        if breakdown
+        else "No scoring factors triggered (+0)"
+    )
 
     # 5. Data quality safeguard
     if bool(row["data_review_required"]) or pd.isna(expiry_days):
@@ -61,7 +89,14 @@ def calculate_priority(row):
             "priority_level": "REVIEW",
             "status": "REVIEW_DATA",
             "reasons": "Missing or invalid membership information",
-            "recommended_action": "Verify membership data before contacting the member"
+            "score_breakdown": "Not scored: data quality review required",
+            "priority_explanation": (
+                "Priority scoring is withheld until membership data "
+                "is verified by staff."
+            ),
+            "recommended_action": (
+                "Verify membership data before contacting the member"
+            )
         })
 
     # 6. Active freeze safeguard
@@ -71,7 +106,15 @@ def calculate_priority(row):
             "priority_level": "REVIEW",
             "status": "REVIEW_DATA",
             "reasons": "Membership is currently frozen",
-            "recommended_action": "Review membership freeze status before payment or renewal follow-up"
+            "score_breakdown": "Not scored: active membership freeze",
+            "priority_explanation": (
+                "Priority scoring is withheld because the membership "
+                "is currently frozen."
+            ),
+            "recommended_action": (
+                "Review membership freeze status before payment "
+                "or renewal follow-up"
+            )
         })
 
     # 7. No follow-up required
@@ -80,7 +123,15 @@ def calculate_priority(row):
             "priority_score": 0,
             "priority_level": "LOW",
             "status": "NO_FOLLOW_UP",
-            "reasons": "No outstanding payment and expiry is more than 30 days away",
+            "reasons": (
+                "No outstanding payment and expiry is more than "
+                "30 days away"
+            ),
+            "score_breakdown": "No scoring factors triggered (+0)",
+            "priority_explanation": (
+                "No outstanding payment exists and membership expiry "
+                "is more than 30 days away. No follow-up is currently needed."
+            ),
             "recommended_action": "No follow-up required at present"
         })
 
@@ -101,8 +152,20 @@ def calculate_priority(row):
             "priority_score": score,
             "priority_level": level,
             "status": "SUPPRESSED_OPT_OUT",
-            "reasons": "Both email and SMS communication are opted out",
-            "recommended_action": "Suppress email and SMS communication; do not contact through these channels"
+            "reasons": (
+                "Both email and SMS communication are opted out"
+            ),
+            "score_breakdown": score_breakdown,
+            "priority_explanation": (
+                f"Score {score}/100 ({level}). "
+                f"Contributing factors: {score_breakdown}. "
+                "Both email and SMS communication are opted out, "
+                "so these channels must be suppressed."
+            ),
+            "recommended_action": (
+                "Suppress email and SMS communication; "
+                "do not contact through these channels"
+            )
         })
 
     # Available communication channels
@@ -118,28 +181,30 @@ def calculate_priority(row):
 
     # 10. Situation-specific recommendations
 
-    # Action 4: High-priority overdue payment
-    if outstanding > 0 and pd.notna(overdue_days) and overdue_days > 0 and score >= 60:
+    if (
+        outstanding > 0
+        and pd.notna(overdue_days)
+        and overdue_days > 0
+        and score >= 60
+    ):
         action = (
             "Urgent payment follow-up review required. "
             f"Staff can review contact through: {channel_text}"
         )
 
-    # Action 5: Other pending payment
     elif outstanding > 0:
         action = (
-            "Review pending payment and send a payment reminder if appropriate. "
+            "Review pending payment and send a payment reminder "
+            "if appropriate. "
             f"Available channels: {channel_text}"
         )
 
-    # Action 6: Membership expires within 7 days
     elif expiry_days <= 7:
         action = (
             "Urgent renewal follow-up review required. "
             f"Available channels: {channel_text}"
         )
 
-    # Action 7: Membership expires within 8-30 days
     elif expiry_days <= 30:
         action = (
             "Send a membership renewal reminder after staff review. "
@@ -149,11 +214,23 @@ def calculate_priority(row):
     else:
         action = "No follow-up required at present"
 
+    # 11. Generate human-readable priority explanation
+    explanation = (
+        f"Score {score}/100 ({level}). "
+        f"Contributing factors: {score_breakdown}."
+    )
+
     return pd.Series({
         "priority_score": score,
         "priority_level": level,
         "status": "READY_FOR_REVIEW",
-        "reasons": "; ".join(reasons) if reasons else "No major risk factors",
+        "reasons": (
+            "; ".join(reasons)
+            if reasons
+            else "No major risk factors"
+        ),
+        "score_breakdown": score_breakdown,
+        "priority_explanation": explanation,
         "recommended_action": action
     })
 
@@ -179,7 +256,10 @@ def main():
         "sms_opt_out"
     ]
 
-    missing = [col for col in required_columns if col not in df.columns]
+    missing = [
+        col for col in required_columns
+        if col not in df.columns
+    ]
 
     if missing:
         raise ValueError(f"Missing required columns: {missing}")
@@ -205,8 +285,18 @@ def main():
     print("\nRecommendation summary:")
     print(output["recommended_action"].value_counts())
 
-    print("\nSample results:")
-    print(output.head(10).to_string(index=False))
+    print("\nPriority Score Explanation Samples:")
+    print(
+        output[
+            [
+                "member_ref",
+                "priority_score",
+                "priority_level",
+                "score_breakdown",
+                "priority_explanation"
+            ]
+        ].head(10).to_string(index=False)
+    )
 
     print(f"\nSaved: {OUTPUT_FILE}")
 
